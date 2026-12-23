@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Quest Counter — Stage Manager</title>
+  <style>
+    :root {
+      --bg-base: #0a0a0d;
+      --bg-surface: #14141a;
+      --bg-surface-hover: #1d1d26;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --text-primary: #f4f4f6;
+      --text-secondary: #9898a6;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      max-width: 1100px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      gap: 12px;
+    }
+
+    /* Compact Header Bar */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .total-display {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .total-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .total-count {
+      font-size: 1.5rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-header {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-header:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .btn-header:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .btn-header:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .btn-reset {
+      color: #ff6b6b;
+      border-color: rgba(255, 107, 107, 0.25);
+      background: rgba(255, 107, 107, 0.08);
+    }
+
+    .btn-reset:hover:not(:disabled) {
+      background: rgba(255, 107, 107, 0.18);
+    }
+
+    /* Spotlight Area */
+    .spotlight-container {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 240px;
+    }
+
+    .spotlight-card {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      background: var(--bg-surface);
+      border: 2px solid var(--faction-color);
+      box-shadow: 0 0 36px var(--faction-glow), inset 0 0 24px var(--faction-glow-soft);
+      overflow: hidden;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .spotlight-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 2;
+    }
+
+    .spotlight-badge-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .spotlight-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--faction-color);
+      color: var(--faction-text-on-color);
+    }
+
+    .spotlight-title {
+      font-size: clamp(1.5rem, 4.5vw, 2.4rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: #fff;
+      text-shadow: 0 2px 12px var(--faction-glow);
+    }
+
+    .spotlight-count {
+      font-size: clamp(4rem, 13vw, 7rem);
+      font-weight: 900;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      color: var(--faction-color);
+      text-shadow: 0 0 28px var(--faction-glow);
+      margin: 8px 0;
+      z-index: 2;
+      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .spotlight-count.bump {
+      transform: scale(1.1);
+    }
+
+    .spotlight-controls {
+      display: grid;
+      grid-template-columns: 88px 1fr;
+      gap: 12px;
+      z-index: 2;
+    }
+
+    .btn-spot-dec {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      border-radius: var(--radius-md);
+      font-size: 1.6rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 76px;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .btn-spot-dec:active {
+      transform: scale(0.94);
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .btn-spot-inc {
+      position: relative;
+      overflow: hidden;
+      appearance: none;
+      border: none;
+      background: var(--faction-color);
+      color: var(--faction-text-on-color);
+      border-radius: var(--radius-md);
+      font-size: clamp(1.8rem, 5vw, 2.6rem);
+      font-weight: 900;
+      cursor: pointer;
+      min-height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 6px 24px var(--faction-glow);
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+
+    .btn-spot-inc:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-spot-inc:active {
+      transform: scale(0.97);
+    }
+
+    .btn-spot-inc span.sub {
+      font-size: 0.95rem;
+      font-weight: 700;
+      opacity: 0.85;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    /* Secondary 6-Faction Grid */
+    .grid-container {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 720px) {
+      .grid-container {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .spotlight-controls {
+        grid-template-columns: 72px 1fr;
+      }
+    }
+
+    .faction-card {
+      position: relative;
+      background: var(--bg-surface);
+      border: 1.5px solid var(--faction-border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 0 18px var(--faction-glow-soft);
+      overflow: hidden;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .faction-card:hover {
+      border-color: var(--faction-color);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--faction-color);
+      box-shadow: 0 0 8px var(--faction-color);
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-spotlight-swap {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      border-radius: 8px;
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .btn-spotlight-swap:hover {
+      color: var(--faction-color);
+      border-color: var(--faction-color);
+      background: var(--faction-glow-soft);
+    }
+
+    .btn-spotlight-swap:active {
+      transform: scale(0.9);
+    }
+
+    /* Main tap zone inside smaller card */
+    .card-tap-zone {
+      position: relative;
+      overflow: hidden;
+      appearance: none;
+      border: none;
+      width: 100%;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 12px 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .card-tap-zone:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .card-tap-zone:active {
+      transform: scale(0.96);
+    }
+
+    .card-count {
+      font-size: 2.1rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      color: var(--faction-color);
+      text-shadow: 0 0 14px var(--faction-glow);
+      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .card-count.bump {
+      transform: scale(1.16);
+    }
+
+    .card-plus-pill {
+      background: var(--faction-color);
+      color: var(--faction-text-on-color);
+      font-weight: 900;
+      font-size: 1rem;
+      padding: 6px 12px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px var(--faction-glow);
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .btn-card-dec {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 8px;
+      padding: 4px 12px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .btn-card-dec:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-card-dec:active {
+      transform: scale(0.92);
+    }
+
+    /* Ripple Feedback */
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.35);
+      transform: scale(0);
+      animation: ripple-anim 0.45s ease-out forwards;
+      pointer-events: none;
+    }
+
+    @keyframes ripple-anim {
+      to {
+        transform: scale(3.5);
+        opacity: 0;
+      }
+    }
+
+    /* Custom Confirmation Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #181820;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      max-width: 360px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+      text-align: center;
+    }
+
+    .modal h2 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+
+    .modal p {
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      margin-bottom: 20px;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-modal {
+      appearance: none;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-modal-cancel {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .btn-modal-confirm {
+      background: #ef4444;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Compact Top Header -->
+  <header class="header">
+    <div class="total-display">
+      <span class="total-label">Total Quests</span>
+      <span class="total-count" id="totalCount">0</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn-header" id="undoBtn" disabled title="Undo last action">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 14L4 9l5-5"/>
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/>
+        </svg>
+        Undo
+      </button>
+      <button class="btn-header btn-reset" id="resetBtn" title="Reset all counters">
+        Reset All
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Spotlight Area -->
+  <main class="spotlight-container" id="spotlightArea"></main>
+
+  <!-- Remaining 6 Factions Grid -->
+  <section class="grid-container" id="secondaryGrid"></section>
+
+  <!-- Reset Confirmation Modal -->
+  <div class="modal-overlay" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h2 id="modalTitle">Reset All Counters?</h2>
+      <p>This will set all seven faction quest counts back to <strong>0</strong>. You can't undo a full reset during a live show.</p>
+      <div class="modal-actions">
+        <button class="btn-modal btn-modal-cancel" id="cancelResetBtn">Cancel</button>
+        <button class="btn-modal btn-modal-confirm" id="confirmResetBtn">Reset All</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'stage_manager_quest_counter_v1';
+
+      // Exact seven factions with high-contrast backstage colors
+      const FACTIONS = [
+        {
+          id: 'mythology',
+          label: 'Mythology',
+          color: '#ef4444', // Red
+          glow: 'rgba(239, 68, 68, 0.35)',
+          glowSoft: 'rgba(239, 68, 68, 0.08)',
+          border: 'rgba(239, 68, 68, 0.35)',
+          textOnColor: '#ffffff'
+        },
+        {
+          id: 'haunted',
+          label: 'Haunted',
+          color: '#f97316', // Orange
+          glow: 'rgba(249, 115, 22, 0.35)',
+          glowSoft: 'rgba(249, 115, 22, 0.08)',
+          border: 'rgba(249, 115, 22, 0.35)',
+          textOnColor: '#0a0a0d'
+        },
+        {
+          id: 'fae',
+          label: 'Fae',
+          color: '#facc15', // Yellow
+          glow: 'rgba(250, 204, 21, 0.32)',
+          glowSoft: 'rgba(250, 204, 21, 0.08)',
+          border: 'rgba(250, 204, 21, 0.38)',
+          textOnColor: '#0a0a0d' // High-contrast dark text on yellow
+        },
+        {
+          id: 'folklore',
+          label: 'Folklore',
+          color: '#22c55e', // Green
+          glow: 'rgba(34, 197, 94, 0.35)',
+          glowSoft: 'rgba(34, 197, 94, 0.08)',
+          border: 'rgba(34, 197, 94, 0.35)',
+          textOnColor: '#0a0a0d'
+        },
+        {
+          id: 'history',
+          label: 'History',
+          color: '#3b82f6', // Blue
+          glow: 'rgba(59, 130, 246, 0.38)',
+          glowSoft: 'rgba(59, 130, 246, 0.09)',
+          border: 'rgba(59, 130, 246, 0.35)',
+          textOnColor: '#ffffff'
+        },
+        {
+          id: 'misremembered',
+          label: 'Misremembered',
+          color: '#6366f1', // Indigo
+          glow: 'rgba(99, 102, 241, 0.38)',
+          glowSoft: 'rgba(99, 102, 241, 0.09)',
+          border: 'rgba(99, 102, 241, 0.38)',
+          textOnColor: '#ffffff'
+        },
+        {
+          id: 'religion',
+          label: 'Religion',
+          color: '#a855f7', // Violet
+          glow: 'rgba(168, 85, 247, 0.38)',
+          glowSoft: 'rgba(168, 85, 247, 0.09)',
+          border: 'rgba(168, 85, 247, 0.38)',
+          textOnColor: '#ffffff'
+        }
+      ];
+
+      // Default state
+      let state = {
+        counts: Object.fromEntries(FACTIONS.map(f => [f.id, 0])),
+        spotlightId: FACTIONS[0].id
+      };
+
+      // In-memory undo stack
+      let history = [];
+
+      // Load saved state
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            if (parsed.counts && typeof parsed.counts === 'object') {
+              FACTIONS.forEach(f => {
+                const val = Number(parsed.counts[f.id]);
+                state.counts[f.id] = Number.isFinite(val) && val >= 0 ? Math.floor(val) : 0;
+              });
+            }
+            if (FACTIONS.some(f => f.id === parsed.spotlightId)) {
+              state.spotlightId = parsed.spotlightId;
+            }
+          }
+        } catch (err) {
+          console.warn('Could not load saved state:', err);
+        }
+      }
+
+      // Persist state
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Could not save state:', err);
+        }
+      }
+
+      // Visual ripple on press
+      function spawnRipple(el, event) {
+        const rect = el.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height);
+        const ripple = document.createElement('span');
+        ripple.className = 'ripple';
+        ripple.style.width = ripple.style.height = `${size}px`;
+
+        const clientX = event.touches ? event.touches[0].clientX : event.clientX;
+        const clientY = event.touches ? event.touches[0].clientY : event.clientY;
+        const x = (clientX || rect.left + rect.width / 2) - rect.left - size / 2;
+        const y = (clientY || rect.top + rect.height / 2) - rect.top - size / 2;
+
+        ripple.style.left = `${x}px`;
+        ripple.style.top = `${y}px`;
+        el.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 460);
+      }
+
+      // Update count with undo tracking
+      function changeCount(factionId, delta) {
+        const prev = state.counts[factionId] || 0;
+        const next = Math.max(0, prev + delta);
+        if (next === prev) return;
+
+        history.push({ type: 'count', factionId, prevValue: prev });
+        if (history.length > 50) history.shift();
+
+        state.counts[factionId] = next;
+        saveState();
+        updateHeader();
+        updateCountUI(factionId, true);
+      }
+
+      // Swap spotlight faction
+      function setSpotlight(factionId) {
+        if (state.spotlightId === factionId) return;
+        history.push({ type: 'spotlight', prevSpotlightId: state.spotlightId });
+        if (history.length > 50) history.shift();
+
+        state.spotlightId = factionId;
+        saveState();
+        render();
+      }
+
+      // Undo last action
+      function undo() {
+        const last = history.pop();
+        if (!last) return;
+
+        if (last.type === 'count') {
+          state.counts[last.factionId] = last.prevValue;
+          saveState();
+          updateHeader();
+          updateCountUI(last.factionId, true);
+        } else if (last.type === 'spotlight') {
+          state.spotlightId = last.prevSpotlightId;
+          saveState();
+          render();
+        }
+      }
+
+      function updateHeader() {
+        const total = Object.values(state.counts).reduce((sum, n) => sum + n, 0);
+        document.getElementById('totalCount').textContent = total;
+        document.getElementById('undoBtn').disabled = history.length === 0;
+      }
+
+      function updateCountUI(factionId, animate = false) {
+        const countEl = document.querySelector(`[data-count-id="${factionId}"]`);
+        if (countEl) {
+          countEl.textContent = state.counts[factionId];
+          if (animate) {
+            countEl.classList.remove('bump');
+            void countEl.offsetWidth;
+            countEl.classList.add('bump');
+            setTimeout(() => countEl.classList.remove('bump'), 140);
+          }
+        }
+      }
+
+      function factionVars(f) {
+        return `
+          --faction-color: ${f.color};
+          --faction-glow: ${f.glow};
+          --faction-glow-soft: ${f.glowSoft};
+          --faction-border: ${f.border};
+          --faction-text-on-color: ${f.textOnColor};
+        `;
+      }
+
+      // Full render of Spotlight and Secondary Grid
+      function render() {
+        const spot = FACTIONS.find(f => f.id === state.spotlightId) || FACTIONS[0];
+        const others = FACTIONS.filter(f => f.id !== spot.id);
+
+        const spotlightArea = document.getElementById('spotlightArea');
+        spotlightArea.innerHTML = `
+          <div class="spotlight-card" style="${factionVars(spot)}">
+            <div class="spotlight-top">
+              <div class="spotlight-badge-group">
+                <span class="spotlight-tag">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  Spotlight
+                </span>
+                <h1 class="spotlight-title">${spot.label}</h1>
+              </div>
+            </div>
+
+            <div class="spotlight-count" data-count-id="${spot.id}">${state.counts[spot.id]}</div>
+
+            <div class="spotlight-controls">
+              <button class="btn-spot-dec" id="spotDecBtn" aria-label="Decrease ${spot.label} count">−1</button>
+              <button class="btn-spot-inc" id="spotIncBtn" aria-label="Increase ${spot.label} count">
+                <span>+1</span>
+                <span class="sub">${spot.label}</span>
+              </button>
+            </div>
+          </div>
+        `;
+
+        const spotInc = document.getElementById('spotIncBtn');
+        const spotDec = document.getElementById('spotDecBtn');
+        spotInc.addEventListener('click', (e) => {
+          spawnRipple(spotInc, e);
+          changeCount(spot.id, 1);
+        });
+        spotDec.addEventListener('click', () => changeCount(spot.id, -1));
+
+        const grid = document.getElementById('secondaryGrid');
+        grid.innerHTML = others.map(f => `
+          <article class="faction-card" style="${factionVars(f)}">
+            <div class="card-header">
+              <div class="card-title-wrap">
+                <span class="color-dot"></span>
+                <span class="card-title">${f.label}</span>
+              </div>
+              <button class="btn-spotlight-swap" data-swap="${f.id}" title="Spotlight ${f.label}" aria-label="Move ${f.label} to Spotlight">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+              </button>
+            </div>
+
+            <button class="card-tap-zone" data-inc="${f.id}" aria-label="Increment ${f.label}">
+              <span class="card-count" data-count-id="${f.id}">${state.counts[f.id]}</span>
+              <span class="card-plus-pill">+1</span>
+            </button>
+
+            <div class="card-footer">
+              <button class="btn-card-dec" data-dec="${f.id}" aria-label="Decrement ${f.label}">−1</button>
+            </div>
+          </article>
+        `).join('');
+
+        // Bind secondary card events
+        grid.querySelectorAll('[data-inc]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            spawnRipple(btn, e);
+            changeCount(btn.dataset.inc, 1);
+          });
+        });
+
+        grid.querySelectorAll('[data-dec]').forEach(btn => {
+          btn.addEventListener('click', () => changeCount(btn.dataset.dec, -1));
+        });
+
+        grid.querySelectorAll('[data-swap]').forEach(btn => {
+          btn.addEventListener('click', () => setSpotlight(btn.dataset.swap));
+        });
+
+        updateHeader();
+      }
+
+      // Header & Modal bindings
+      document.getElementById('undoBtn').addEventListener('click', undo);
+
+      const resetModal = document.getElementById('resetModal');
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        resetModal.classList.add('open');
+      });
+      document.getElementById('cancelResetBtn').addEventListener('click', () => {
+        resetModal.classList.remove('open');
+      });
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        FACTIONS.forEach(f => { state.counts[f.id] = 0; });
+        history = [];
+        saveState();
+        resetModal.classList.remove('open');
+        render();
+      });
+
+      resetModal.addEventListener('click', (e) => {
+        if (e.target === resetModal) resetModal.classList.remove('open');
+      });
+
+      // Boot
+      loadState();
+      render();
+    })();
+  </script>
+</body>
+</html>
